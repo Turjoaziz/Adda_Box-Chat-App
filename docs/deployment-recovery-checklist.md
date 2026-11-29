@@ -29,3 +29,14 @@ Use two separate browser sessions with test accounts to verify real-time messagi
 4. Log out and sign in again. Confirm the previous session's room subscriptions are not automatically restored.
 
 For local regression checks, run `node --test test/chat-reconnect.test.js` from the repository root. These tests use simulated browser and socket objects; they do not replace the live deployment smoke test.
+
+## Health endpoint verification
+
+Run `curl -i https://YOUR-SERVICE.onrender.com/healthz` with your actual service hostname.
+
+- HTTP 200 with `{"ok":true}` means the database connection is currently ready.
+- HTTP 503 with `{"ok":false}` means the server is reachable but the database is not ready. Inspect database connectivity and hosting logs before retrying.
+- A connection timeout or gateway error is a separate failure: check service startup and hosting status.
+- Confirm the response includes a `Cache-Control` header containing `no-store` so readiness checks are not served from a stale cache.
+
+A successful health check does not verify authentication, message delivery, or room membership. Run the chat smoke test above before considering a deployment fully verified.
