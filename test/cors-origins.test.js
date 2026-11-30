@@ -31,3 +31,24 @@ test("requests without an Origin header remain allowed", () => {
   assert.equal(isCorsOriginAllowed(undefined, []), true);
   assert.equal(isCorsOriginAllowed("", []), true);
 });
+
+test("CORS origin matching distinguishes scheme, port and lookalike hosts", () => {
+  const allowed = ["https://app.example.com"];
+  for (const origin of [
+    "http://app.example.com",
+    "https://app.example.com:8443",
+    "https://app.example.com.evil.example",
+    "null"
+  ]) {
+    assert.equal(isCorsOriginAllowed(origin, allowed), false, origin);
+  }
+  assert.equal(isCorsOriginAllowed("https://app.example.com", allowed), true);
+});
+
+test("missing and whitespace-only CORS configuration produce an empty allowlist", () => {
+  for (const value of [undefined, null, "", " , , "]) {
+    const allowed = parseCorsOrigins(value);
+    assert.deepEqual(allowed, []);
+    assert.equal(isCorsOriginAllowed("https://app.example.com", allowed), false);
+  }
+});
