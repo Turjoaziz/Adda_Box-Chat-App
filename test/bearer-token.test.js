@@ -38,3 +38,16 @@ test("bearer token parser rejects extra whitespace or trailing values", () => {
     assert.equal(extractBearerToken(value), null);
   }
 });
+
+test("bearer token parser rejects non-string authorization values", () => {
+  for (const value of [42, true, {}, ["Bearer token"]]) {
+    assert.equal(extractBearerToken(value), null);
+  }
+});
+
+test("bearer token parser rejects embedded whitespace and accepts mixed-case scheme", () => {
+  for (const value of ["Bearer\ttoken", "Bearer tok\ten", "Bearer tok\nen", "Bearer tok\u00a0en"]) {
+    assert.equal(extractBearerToken(value), null);
+  }
+  assert.equal(extractBearerToken("bEaReR header.payload.signature"), "header.payload.signature");
+});
