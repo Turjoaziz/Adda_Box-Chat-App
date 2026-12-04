@@ -76,3 +76,25 @@ test("API no-store middleware prevents sensitive response caching", () => {
   assert.equal(headers.get("pragma"), "no-cache");
   assert.equal(nextCalls, 1);
 });
+
+test("forwarded HTTPS protocol is normalized before applying HSTS", () => {
+  const { headers, response } = responseRecorder();
+  securityHeaders(
+    { get: name => name === "x-forwarded-proto" ? " HTTPS , http" : undefined },
+    response,
+    () => {}
+  );
+  assert.equal(headers.get("strict-transport-security"), "max-age=31536000; includeSubDomains");
+});
+
+test("a later HTTPS entry does not override the first forwarded protocol", () => {
+  const { headers, response } = responseRecorder();
+  let nextCalls = 0;
+  securityHeaders(
+    { secure: false, headers: { "x-forwarded-proto": "http, https" } },
+    response,
+    () => { nextCalls += 1; }
+  );
+  assert.equal(headers.has("strict-transport-security"), false);
+  assert.equal(nextCalls, 1);
+});
