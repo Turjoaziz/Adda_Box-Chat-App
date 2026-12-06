@@ -90,3 +90,34 @@ test("read-only API methods do not require a JSON body", () => {
 
   assert.equal(nextCalls, 1);
 });
+
+test("JSON media type and request method are normalized before validation", () => {
+  const { res, nextCalls } = run({
+    method: "post",
+    headers: { "content-type": " Application/JSON ; charset=UTF-8" },
+    body: {}
+  });
+  assert.equal(nextCalls, 1);
+  assert.equal(res.statusCode, 200);
+});
+
+test("JSON-like media types outside the supported application types are rejected", () => {
+  for (const contentType of ["text/json", "text/example+json", "application/jsonp"]) {
+    const { res, nextCalls } = run({
+      method: "POST",
+      headers: { "content-type": contentType },
+      body: {}
+    });
+    assert.equal(res.statusCode, 415, contentType);
+    assert.equal(nextCalls, 0, contentType);
+  }
+});
+
+test("content type can be obtained through the Express request getter", () => {
+  const { nextCalls } = run({
+    method: "PUT",
+    get: name => name === "content-type" ? "application/json" : undefined,
+    body: {}
+  });
+  assert.equal(nextCalls, 1);
+});
