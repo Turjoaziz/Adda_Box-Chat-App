@@ -96,3 +96,33 @@ test("API errors delegate when response headers were already sent", () => {
   assert.equal(delegated, error);
   assert.equal(res.body, null);
 });
+
+test("missing error details still produce a generic JSON 500 response", () => {
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    for (const error of [undefined, null, {}]) {
+      const res = responseRecorder();
+      apiErrorHandler(error, {}, res, () => {
+        throw new Error("next should not be called");
+      });
+      assert.equal(res.statusCode, 500);
+      assert.deepEqual(res.body, { error: "Internal server error." });
+    }
+  } finally {
+    console.error = originalError;
+  }
+});
+
+test("parser errors delegate without rewriting an already-started response", () => {
+  for (const type of ["entity.parse.failed", "entity.too.large"]) {
+    const res = responseRecorder();
+    res.headersSent = true;
+    const error = Object.assign(new Error("parser failure"), { type });
+    const delegated = [];
+    apiErrorHandler(error, {}, res, err => delegated.push(err));
+    assert.deepEqual(delegated, [error]);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body, null);
+  }
+});
