@@ -78,3 +78,27 @@ test("different cooldown secrets still preserve independent request tracking", (
   assert.equal(second("person@example.com", 2_000), false);
   assert.equal(second("person@example.com", 3_000), true);
 });
+
+test("throttled password reset attempts do not extend the cooldown window", () => {
+  const shouldThrottle = createPasswordResetCooldown({
+    cooldownMs: 1000,
+    secret: TEST_SECRET
+  });
+  assert.equal(shouldThrottle("person@example.com", 0), false);
+  assert.equal(shouldThrottle("person@example.com", 999), true);
+  assert.equal(shouldThrottle("person@example.com", 1000), false);
+  assert.equal(shouldThrottle("person@example.com", 1001), true);
+});
+
+test("expired entries are pruned without evicting active cooldowns", () => {
+  const shouldThrottle = createPasswordResetCooldown({
+    cooldownMs: 1000,
+    maxEntries: 2,
+    secret: TEST_SECRET
+  });
+  assert.equal(shouldThrottle("expired@example.com", 0), false);
+  assert.equal(shouldThrottle("active@example.com", 500), false);
+  assert.equal(shouldThrottle("new@example.com", 1000), false);
+  assert.equal(shouldThrottle("active@example.com", 1001), true);
+  assert.equal(shouldThrottle("new@example.com", 1001), true);
+});
