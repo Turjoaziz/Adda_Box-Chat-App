@@ -57,3 +57,23 @@ test("missing or empty ID lists preserve the empty-result behavior", () => {
   assert.deepEqual(normalizeUserLookupIds(null), { ids: [] });
   assert.deepEqual(normalizeUserLookupIds([]), { ids: [] });
 });
+
+test("user lookup accepts exactly the maximum number of IDs in input order", () => {
+  const ids = Array.from(
+    { length: MAX_USER_LOOKUP_IDS },
+    (_, index) => index.toString(16).padStart(24, "0")
+  ).reverse();
+  assert.deepEqual(normalizeUserLookupIds(ids), { ids });
+});
+
+test("user lookup rejects oversized input even when all IDs are duplicates", () => {
+  const result = normalizeUserLookupIds(Array(MAX_USER_LOOKUP_IDS + 1).fill(ID_A));
+  assert.deepEqual(result.ids, []);
+  assert.match(result.error, new RegExp(String(MAX_USER_LOOKUP_IDS)));
+});
+
+test("a malformed ID prevents returning a partially validated list", () => {
+  const result = normalizeUserLookupIds([ID_A, "z".repeat(24), ID_B]);
+  assert.deepEqual(result.ids, []);
+  assert.match(result.error, /valid MongoDB ObjectIds/);
+});
