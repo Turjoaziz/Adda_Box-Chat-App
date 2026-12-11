@@ -86,3 +86,38 @@ test("graceful shutdown ignores repeated termination signals", async () => {
 
   assert.deepEqual(calls, ["close", "disconnect", "exit:0"]);
 });
+
+test("database disconnect failure cancels the timeout and exits with an error", async () => {
+  const calls = [];
+  const timer = { unref() {} };
+  const shutdown = createGracefulShutdown({
+    server: { listening: false },
+    disconnect: async () => { throw new Error("disconnect failed"); },
+    exit: code => calls.push(code),
+    logger: { log() {}, error() {} },
+    schedule: () => timer,
+    cancel: value => { assert.equal(value, timer); calls.push("cancel"); }
+  });
+  shutdown("SIGTERM");
+  await nextTurn();
+  assert.deepEqual(calls, ["cancel", 1]);
+});
+
+test("shutdown timeout exits only once even if the HTTP server later closes", async () => {
+  const exits = [];
+  let timeoutCallback;
+  let closeCallback;
+  const shutdown = createGracefulShutdown({
+    server: { listening: true, close(callback) { closeCallback = callback; } },
+    disconnect: async () => {},
+    exit: code => exits.push(code),
+    logger: { log() {}, error() {} },
+    schedule: callback => { timeoutCallback = callback; return { unref() {} }; },
+    cancel() {}
+  });
+  shutdown("SIGTERM");
+  timeoutCallback();
+  closeCallback();
+  await nextTurn();
+  assert.deepEqual(exits, [1]);
+});
