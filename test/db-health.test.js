@@ -14,3 +14,20 @@ test("database health safely handles a missing connection object", () => {
   assert.equal(isDatabaseReady(null), false);
   assert.equal(isDatabaseReady(undefined), false);
 });
+
+test("database readiness rejects coerced or malformed connection states", () => {
+  for (const readyState of ["1", true, null, NaN, {}, 1n]) {
+    assert.equal(isDatabaseReady({ readyState }), false);
+  }
+});
+
+test("database readiness reflects connection state changes without caching", () => {
+  const connection = { readyState: 2 };
+  assert.equal(isDatabaseReady(connection), false);
+  connection.readyState = 1;
+  assert.equal(isDatabaseReady(connection), true);
+  connection.readyState = 3;
+  assert.equal(isDatabaseReady(connection), false);
+  connection.readyState = 0;
+  assert.equal(isDatabaseReady(connection), false);
+});
