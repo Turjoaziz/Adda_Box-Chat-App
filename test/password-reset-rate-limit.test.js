@@ -62,3 +62,23 @@ test("password reset burst limiter validates its configuration", () => {
     /maxRequests must be a positive integer/
   );
 });
+
+test("burst limiter rejects non-finite windows and invalid request limits", () => {
+  for (const windowMs of [NaN, Infinity, -1, "1000"]) {
+    assert.throws(() => createPasswordResetBurstLimiter({ windowMs }), /windowMs must be a positive number/);
+  }
+  for (const maxRequests of [NaN, Infinity, -1, 1.5, "2"]) {
+    assert.throws(() => createPasswordResetBurstLimiter({ maxRequests }), /maxRequests must be a positive integer/);
+  }
+});
+
+test("separate burst limiter instances maintain independent request histories", () => {
+  const first = createPasswordResetBurstLimiter({ windowMs: 1000, maxRequests: 1 });
+  const second = createPasswordResetBurstLimiter({ windowMs: 1000, maxRequests: 1 });
+  assert.equal(first(0), false);
+  assert.equal(first(1), true);
+  assert.equal(second(1), false);
+  assert.equal(first(1000), false);
+  assert.equal(second(1000), true);
+  assert.equal(second(1001), false);
+});
