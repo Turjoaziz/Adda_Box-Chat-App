@@ -61,3 +61,23 @@ test("configuration errors never echo supplied secrets or database credentials",
     return true;
   });
 });
+
+test("configuration reports missing credentials and an invalid port together", () => {
+  assert.throws(() => validateEnv({ PORT: "65536" }), error => {
+    assert.match(error.message, /MONGO_URI is required/);
+    assert.match(error.message, /JWT_SECRET is required/);
+    assert.match(error.message, /PORT must be a whole number/);
+    return true;
+  });
+});
+
+test("required credentials reject non-string values", () => {
+  for (const name of ["MONGO_URI", "JWT_SECRET"]) {
+    for (const value of [null, false, 123, {}, ["example"]]) {
+      assert.throws(
+        () => validateEnv({ ...valid, [name]: value }),
+        new RegExp(name + " is required")
+      );
+    }
+  }
+});
