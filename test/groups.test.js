@@ -36,3 +36,21 @@ test("invalid group names are rejected", () => {
   assert.equal(cleanGroupName("a"), null);
   assert.equal(cleanGroupName("group!"), null);
 });
+
+test("group name length boundaries apply after whitespace normalization", () => {
+  const longest = "A".repeat(40);
+  assert.equal(cleanGroupName("ab"), "ab");
+  assert.equal(cleanGroupName("  " + longest + "  "), longest);
+  assert.equal(cleanGroupName("A".repeat(41)), null);
+  assert.equal(cleanGroupName("  A  "), null);
+});
+
+test("group slugs collapse mixed separators and reject invalid names", () => {
+  assert.equal(groupSlug("  Study__-- Room  "), "study-room");
+  assert.equal(groupSlug("Study Room--"), "study-room");
+  for (const name of [null, 123, "_Study", "Study/Room"]) {
+    assert.equal(groupSlug(name), null);
+    assert.equal(groupNameKey(name), null);
+  }
+});
+
