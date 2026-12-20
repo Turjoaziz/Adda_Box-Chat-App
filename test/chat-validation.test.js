@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  MAX_ROOM_LENGTH,
   MAX_MESSAGE_LENGTH,
   normalizeRoomName,
   normalizeMessageBody,
@@ -32,4 +33,33 @@ test("server-side room membership is required before sending", () => {
   assert.equal(canSendToRoom(socket, "general"), true);
   assert.equal(canSendToRoom(socket, "private-room"), false);
   assert.equal(canSendToRoom({}, "general"), false);
+});
+
+test("room names enforce their exact length and first-character boundaries", () => {
+  const maxLengthRoom = "a".repeat(MAX_ROOM_LENGTH);
+  assert.equal(normalizeRoomName(`  ${maxLengthRoom}  `), maxLengthRoom);
+  assert.equal(normalizeRoomName(maxLengthRoom + "a"), null);
+  assert.equal(normalizeRoomName("0"), "0");
+  assert.equal(normalizeRoomName("Room_2"), "Room_2");
+
+  for (const invalid of ["_room", "-room", "room\tname", "room\nname", "room/name"]) {
+    assert.equal(normalizeRoomName(invalid), null);
+  }
+});
+
+test("room membership is case-sensitive and reflects leaving a room", () => {
+  const socket = { rooms: new Set(["General", "study_room-2"]) };
+  assert.equal(canSendToRoom(socket, "General"), true);
+  assert.equal(canSendToRoom(socket, "general"), false);
+
+  socket.rooms.delete("General");
+  assert.equal(canSendToRoom(socket, "General"), false);
+  assert.equal(canSendToRoom(socket, "study_room-2"), true);
+  assert.equal(canSendToRoom(null, "General"), false);
+});
+
+test("message normalization preserves multilingual text and internal line breaks", () => {
+  assert.equal(normalizeMessageBody("  হ্যালো world!  "), "হ্যালো world!");
+  assert.equal(normalizeMessageBody("\nhello\nworld\n"), "hello\nworld");
+  assert.equal(normalizeMessageBody("\t\n "), null);
 });
