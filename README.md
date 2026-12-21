@@ -35,7 +35,7 @@ The Render service may need a short cold-start delay on the free tier.
 
 ### Requirements
 
-- Node.js 22, within the range declared in `package.json` (`>=18 <23`).
+- Node.js 22, within the range declared in `package.json` (`>=20.19.0 <23`).
 - npm, Git, and a running local MongoDB instance or MongoDB Atlas connection string.
 - Internet access for the frontend's Tailwind CDN.
 
@@ -88,7 +88,7 @@ Keep `.env` private; `.gitignore` already excludes it. `.env.example` contains o
 
 Before connecting to MongoDB, the server checks that `MONGO_URI` and `JWT_SECRET` are present and nonblank. It rejects the example JWT placeholder and invalid ports (`PORT` must be a whole number from 1 to 65535). If configuration is invalid, startup stops with an error listing the settings to fix, without printing their values.
 
-The HTTP API accepts comma-separated origins, but the current server passes only the first origin to Socket.IO. Use a single origin for this setup. Leaving `CORS_ORIGIN` empty permits any origin for HTTP API CORS; use an explicit origin for deployment.
+Both the HTTP API and Socket.IO use the same comma-separated origin allowlist. Include each permitted origin exactly (scheme, hostname and port if applicable), without a trailing slash. For example, `CORS_ORIGIN=http://localhost:4000,https://adda-box-chat-app.onrender.com`. An empty allowlist does not permit requests with a browser Origin header; requests without an Origin header are still allowed. CORS is not a replacement for authentication or private-group access checks.
 
 ### 3. Start the application
 
@@ -137,7 +137,7 @@ New encrypted messages can only be decrypted by devices that received the corres
 
 | Method | Path | Purpose | Authentication |
 | --- | --- | --- | --- |
-| GET | `/healthz` | Basic HTTP health response | None |
+| GET | `/healthz` | Reports database readiness: HTTP 200 when ready, 503 otherwise | None |
 | POST | `/api/auth/register` | Register an account | None |
 | POST | `/api/auth/login` | Sign in | None |
 | POST | `/api/auth/forgot-password` | Request a one-time password reset link | None |
@@ -188,11 +188,15 @@ Private-group passwords control entry to private groups; they are separate from 
 
 Password-reset links are single-use, expire after 15 minutes, and the server stores only a SHA-256 hash of the reset token. Gmail SMTP uses a Google App Password rather than the account's normal password.
 
-Run the regression tests with:
+Run the same checks as the GitHub Actions workflow (on Node.js 22):
 
 ```bash
+npm ci
 npm test
+npm audit --omit=dev --audit-level=moderate
 ```
+
+The workflow runs these checks on pushes and pull requests targeting `main`. The production dependency audit fails CI when a moderate or higher severity vulnerability is reported. Review the [Actions workflow](https://github.com/Turjoaziz/Adda_Box-Chat-App/actions) if a check fails; do not bypass the audit to make CI pass.
 
 The test suite uses Node.js's built-in test runner and does not require production credentials. It covers configuration validation, chat reconnection and validation, group-name collision rules, cryptographic signatures, encrypted-message tamper detection, signed encryption-key bindings, and password-reset email configuration.
 
