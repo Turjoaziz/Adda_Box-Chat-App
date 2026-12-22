@@ -52,3 +52,32 @@ test("missing and whitespace-only CORS configuration produce an empty allowlist"
     assert.equal(isCorsOriginAllowed("https://app.example.com", allowed), false);
   }
 });
+
+test("local development origins must match the configured hostname and port", () => {
+  const allowed = parseCorsOrigins("http://localhost:4000, http://127.0.0.1:4000");
+  for (const origin of ["http://localhost:4000", "http://127.0.0.1:4000"]) {
+    assert.equal(isCorsOriginAllowed(origin, allowed), true, origin);
+  }
+  for (const origin of ["http://localhost:3000", "https://localhost:4000", "http://localhost:4000/"]) {
+    assert.equal(isCorsOriginAllowed(origin, allowed), false, origin);
+  }
+});
+
+test("CORS allowlists do not interpret wildcard entries as patterns", () => {
+  const allowed = parseCorsOrigins("*, https://*.example.com");
+  for (const origin of ["https://app.example.com", "https://other.example.org", "null"]) {
+    assert.equal(isCorsOriginAllowed(origin, allowed), false, origin);
+  }
+});
+
+test("configured origins are not matched by URL prefixes or embedded credentials", () => {
+  const allowed = ["https://app.example.com"];
+  for (const origin of [
+    "https://app.example.com@other.example.org",
+    "https://app.example.com/path",
+    "https://app.example.com?redirect=1",
+    "https://app.example.com#fragment"
+  ]) {
+    assert.equal(isCorsOriginAllowed(origin, allowed), false, origin);
+  }
+});
