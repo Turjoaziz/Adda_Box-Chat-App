@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import bcrypt from "bcrypt";
 import {
   cleanGroupName,
   groupNameKey,
   groupSlug,
-  areGroupNamesTooSimilar
+  areGroupNamesTooSimilar,
+  verifyGroupAccess
 } from "../src/services/groups.js";
 
 test("group names normalize consistently", () => {
@@ -54,3 +56,25 @@ test("group slugs collapse mixed separators and reject invalid names", () => {
   }
 });
 
+
+test("group access rejects missing groups and permits public groups without a password", async () => {
+  assert.equal(await verifyGroupAccess(null), false);
+  assert.equal(await verifyGroupAccess({ visibility: "public" }), true);
+});
+
+test("private groups require both a supplied password and a stored password hash", async () => {
+  const hash = await bcrypt.hash("test-group-password", 4);
+  const group = { visibility: "private", passwordHash: hash };
+  assert.equal(await verifyGroupAccess(group), false);
+  assert.equal(await verifyGroupAccess(group, ""), false);
+  assert.equal(await verifyGroupAccess({ visibility: "private" }, "test-group-password"), false);
+});
+
+test("private group access accepts the correct password and rejects incorrect passwords", async () => {
+  const password = "test-group-password";
+  const group = { visibility: "private", passwordHash: await bcrypt.hash(password, 4) };
+  assert.equal(await verifyGroupAccess(group, password), true);
+  assert.equal(await verifyGroupAccess(group, "wrong-password"), false);
+  assert.equal(await verifyGroupAccess(group, password.toUpperCase()), false);
+  assert.equal(await verifyGroupAccess(group, group.passwordHash), false);
+});
