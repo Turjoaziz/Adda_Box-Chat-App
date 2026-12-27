@@ -82,3 +82,41 @@ test("authentication attaches only the account identity for a valid token", asyn
   assert.equal(nextCalls, 1);
   assert.deepEqual(req.user, { id, email: "test@example.com" });
 });
+
+test("authentication rejects future-dated tokens before accessing the database", async t => {
+  const lookup = configureTest(t, null);
+  const token = jwt.sign({ id }, secret, { notBefore: 60, expiresIn: 120 });
+  const { req, res, nextCalls } = await run("Bearer " + token);
+  assert.equal(res.statusCode, 401);
+  assert.deepEqual(res.body, { error: "Invalid token" });
+  assert.equal(req.user, undefined);
+  assert.equal(nextCalls, 0);
+  assert.equal(lookup.mock.callCount(), 0);
+});
+
+test("authentication permits a fresh token issued after a password reset", async t => {
+  const issuedAt = Math.floor(Date.now() / 1000);
+  configureTest(t, {
+    _id: id,
+    email: "test@example.com",
+    passwordChangedAt: new Date((issuedAt - 30) * 1000)
+  });
+  const token = jwt.sign({ id, iat: issuedAt }, secret);
+  const { req, res, nextCalls } = await run("Bearer " + token);
+  assert.equal(res.statusCode, 200);
+  assert.equal(nextCalls, 1);
+  assert.deepEqual(req.user, { id, email: "test@example.com" });
+});
+
+test("authentication fails closed without exposing database errors", async t => {
+  const lookup = configureTest(t, null);
+  lookup.mock.mockImplementation(() => ({
+    select: async () => { throw new Error("Internal database connection failure"); }
+  }));
+  const { req, res, nextCalls } = await run("Bearer " + jwt.sign({ id }, secret));
+  assert.equal(res.statusCode, 401);
+  assert.deepEqual(res.body, { error: "Invalid token" });
+  assert.equal(req.user, undefined);
+  assert.equal(nextCalls, 0);
+  assert.equal(lookup.mock.callCount(), 1);
+});
