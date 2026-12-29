@@ -45,3 +45,24 @@ test("tokens issued after the password change remain valid", () => {
     false
   );
 });
+
+test("malformed issued-at timestamps are rejected after a password reset", () => {
+  const user = { passwordChangedAt: new Date(2_000_000) };
+  for (const iat of [
+    null, undefined, 0, -100, 1000.5, "2000", "not-a-number",
+    true, [], {}, NaN, Infinity, Number.MAX_SAFE_INTEGER
+  ]) {
+    assert.equal(tokenPredatesPasswordChange({ iat }, user), true);
+  }
+});
+
+test("invalid password-change timestamps fail closed", () => {
+  for (const passwordChangedAt of [new Date(NaN), "invalid-date", {}]) {
+    assert.equal(tokenPredatesPasswordChange({ iat: 2000 }, { passwordChangedAt }), true);
+  }
+});
+
+test("a fresh token remains valid with a normal password-change timestamp", () => {
+  const user = { passwordChangedAt: new Date(1_999_999) };
+  assert.equal(tokenPredatesPasswordChange({ iat: 2001 }, user), false);
+});
