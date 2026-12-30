@@ -7,7 +7,7 @@ import { normalizeUserLookupIds } from "../services/user-lookup.js";
 const router = Router();
 
 // POST /api/users/lookup  body: { ids: [ "<userId>", ... ] }
-router.post("/lookup", requireAuth, async (req, res) => {
+export async function lookupUsers(req, res, next) {
   const lookup = normalizeUserLookupIds(req.body?.ids);
 
   if (lookup.error) {
@@ -16,12 +16,19 @@ router.post("/lookup", requireAuth, async (req, res) => {
 
   if (lookup.ids.length === 0) return res.json([]);
 
-  const users = await User.find(
-    { _id: { $in: lookup.ids } },
-    "name isOnline"
-  ).lean();
+  try {
+    const users = await User.find(
+      { _id: { $in: lookup.ids } },
+      "name isOnline"
+    ).lean();
 
-  return res.json(users);
-});
+    return res.json(users);
+  } catch (err) {
+    // Express 4 does not automatically forward rejected async handlers.
+    return next(err);
+  }
+}
+
+router.post("/lookup", requireAuth, lookupUsers);
 
 export default router;
